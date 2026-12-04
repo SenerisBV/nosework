@@ -3,6 +3,10 @@
 // Tracking functions
 export { trackPageView, trackEvent } from "./track.js";
 
+// Local GeoIP lookup (NOSEWORK_GEOIP_DB), used by trackPageView when the caller passes no geo
+export { lookupLocation, clientIp } from "./geo.js";
+export type { Location } from "./geo.js";
+
 // Error tracking functions
 export {
   trackError,

@@ -215,6 +215,14 @@ analysis is why the *processing* is nonetheless lawful.
   application as request headers.
 - **Neon** — the Postgres database.
 
+**Off Vercel (since 0.6.0):** an application may instead set
+`NOSEWORK_GEOIP_DB`, and nosework resolves country/region/city itself from
+a database file on the same server (DB-IP "IP to City Lite"). The lookup is
+in memory: the IP is never sent to anyone, and DB-IP is not a processor — it
+only publishes the file. The IP is then discarded after hashing exactly as
+before. The file's licence (CC BY 4.0) requires a link to DB-IP.com where the
+results are displayed or used.
+
 nosework's own code makes no outbound network calls to resolve location —
 it never contacts a geolocation service and never sends a visitor's IP
 address anywhere. `country` / `region` / `city` are stored exactly as the

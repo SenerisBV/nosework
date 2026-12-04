@@ -2,6 +2,7 @@ import { getClient } from "./client.js";
 import { pageViews, events } from "./schema.js";
 import { parseUserAgent } from "./ua.js";
 import { isBot, getVisitorInfo, extractPathname } from "./utils.js";
+import { lookupLocation } from "./geo.js";
 import type { TrackPageViewOptions, TrackEventOptions } from "./types.js";
 
 export async function trackPageView(
@@ -20,6 +21,11 @@ export async function trackPageView(
     region,
     city,
   } = options;
+
+  // No geo from the caller (not on Vercel): look the IP up locally, if a
+  // GeoIP database is configured (NOSEWORK_GEOIP_DB). Caller values win.
+  const looked =
+    country || countryCode || region || city ? null : await lookupLocation(ip);
 
   // Normalize undefined to null
   const ipNorm = ip ?? null;
@@ -62,10 +68,10 @@ export async function trackPageView(
     referrer: cleanReferrer,
     visitorHash,
     sessionId,
-    country: country ?? null,
-    countryCode: countryCode ?? null,
-    region: region ?? null,
-    city: city ?? null,
+    country: country ?? looked?.country ?? null,
+    countryCode: countryCode ?? looked?.countryCode ?? null,
+    region: region ?? looked?.region ?? null,
+    city: city ?? looked?.city ?? null,
     browser: ua.browser,
     browserVer: ua.browserVer,
     os: ua.os,

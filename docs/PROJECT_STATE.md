@@ -1,6 +1,36 @@
 # nosework - Project State
 
-**Last Updated:** 2026-09-15
+**Last Updated:** 2026-12-04
+
+---
+
+## 2026-12-04: 0.6.0, local GeoIP (branch `geoip`, not yet published)
+
+The Seneris apps are moving off Vercel to a home server (see
+`~/ops/homeserver/RUNBOOK.md`), which has no `x-vercel-ip-*` headers, so
+location would go blank. Jonathan chose to add a local lookup rather than lose
+it ("add the ip lookup"). Putting it in nosework, not in each app, fixes every
+app at once (seneris.nl, daftconnect, stats).
+
+- `src/geo.ts`: `lookupLocation(ip)`, `clientIp()`, `toLocation()`; reads the
+  file named by `NOSEWORK_GEOIP_DB` with the `maxmind` package. `trackPageView`
+  uses it only when the caller passed no geo fields.
+- Data: DB-IP "IP to City Lite" (monthly, CC BY 4.0, no account). Attribution
+  link is **owed** on the stats dashboard and on each site's privacy wording.
+- Format change versus Vercel rows: region is a name (`Limburg`), not a code
+  (`LI`); city is plain text, where Vercel's was URL-encoded (`San%20Jose`,
+  which the dashboard shows as-is today). Old rows are untouched.
+- Tests: pure tests always run; real-file tests run with
+  `NOSEWORK_TEST_GEOIP_DB=<file>` (passed against the 2026-12 file).
+
+**Found while doing this:** 0.4.0 and 0.5.0 *were* published (2026-09-15), and
+0.5.0 was published from an uncommitted working tree. It is now committed as
+`a3521ba` on this branch; its compiled `src` was verified identical to the npm
+tarball. The docs/test changes in that commit were not verified against
+anything. The status table below predates both releases.
+
+**Still to do:** merge `geoip` → `main`, push, and `npm publish` 0.6.0
+(Jonathan's go-ahead needed).
 
 ---
 

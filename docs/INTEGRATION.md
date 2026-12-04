@@ -397,7 +397,7 @@ SELECT * FROM page_views WHERE "siteId" = 'your-app-name' ORDER BY timestamp DES
 
 ### Geo data is null
 
-This is expected in local development. Vercel geo headers are only available when deployed to Vercel.
+This is expected in local development. Vercel geo headers are only available when deployed to Vercel. Off Vercel, set `NOSEWORK_GEOIP_DB` to a DB-IP Lite (or GeoLite2 City) MMDB file and pass no geo fields; see the README's "Non-Vercel Hosting".
 
 ---
 

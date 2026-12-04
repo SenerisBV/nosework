@@ -5,7 +5,8 @@ export interface TrackPageViewOptions {
   ip?: string | null;
   userAgent?: string | null;
   userId?: string | null;
-  // Geo data (from Vercel headers or other source)
+  // Geo data (from Vercel headers or other source). When all four are
+  // absent, trackPageView looks the IP up in NOSEWORK_GEOIP_DB, if set.
   country?: string | null;
   countryCode?: string | null;
   region?: string | null;

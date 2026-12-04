@@ -123,14 +123,13 @@ dependency; keep it that way.
 
 ## Geolocation
 
-**This package uses Vercel's geo headers** for location data:
-- `x-vercel-ip-country` - Country code
-- `x-vercel-ip-country-region` - Region/state
-- `x-vercel-ip-city` - City name
+Two sources, in this order:
+1. **Geo values the caller passes** — on Vercel, from `x-vercel-ip-country`, `x-vercel-ip-country-region`, `x-vercel-ip-city`.
+2. **A local MMDB file** (since 0.6.0, `src/geo.ts`) — when the caller passes no geo and `NOSEWORK_GEOIP_DB` points at a DB-IP Lite / GeoLite2 City file. In-memory lookup, no network, never throws; opened lazily (not at import: `next build` imports route modules) and reopened when the file's mtime changes (checked at most once a minute).
 
-These headers are automatically available on Vercel-hosted apps. No third-party GeoIP service required.
+Why: in Dec 2026 the Seneris apps left Vercel for a home server, which has no geo headers. DB-IP was chosen over MaxMind because it needs no account or key and is EU-friendly in terms. Its licence (CC BY 4.0) needs a "IP Geolocation by DB-IP" link where results are displayed or used.
 
-**Limitation:** Geo data is not available in local development or on non-Vercel hosts.
+Only the first `X-Forwarded-For` entry is used for the lookup; the visitor hash still uses the `ip` value exactly as passed (changing that would change every visitor hash).
 
 ## Privacy Design
 
@@ -208,5 +207,5 @@ npm publish --access public
 - `postgres` - PostgreSQL driver
 - `ua-parser-js` - User-Agent parsing
 
-No GeoIP dependencies - uses Vercel headers instead.
+- `maxmind` - reads the optional local GeoIP file (pure JS, since 0.6.0)
 No postinstall scripts - works immediately after install.

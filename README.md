@@ -83,10 +83,15 @@ Geo headers are **not available** in local development (`localhost`). Location d
 
 ### Non-Vercel Hosting
 
-If you're not using Vercel, you have options:
-1. Skip location data (everything else works fine)
-2. Use a GeoIP service/database and pass the data to `trackPageView()`
-3. Check if your hosting provider offers similar geo headers
+Off Vercel, nosework can look the location up itself, locally (since 0.6.0):
+
+1. Download an MMDB city database. [DB-IP "IP to City Lite"](https://db-ip.com/db/download/ip-to-city-lite) is free, needs no account, updates monthly, and is CC BY 4.0: link to DB-IP.com on pages that display or use the results (`<a href="https://db-ip.com">IP Geolocation by DB-IP</a>`). MaxMind GeoLite2 City also works.
+2. Set `NOSEWORK_GEOIP_DB=/path/to/dbip-city-lite.mmdb` for the app.
+3. Pass the raw `X-Forwarded-For` value as `ip` and no geo fields. `trackPageView()` uses the first address in it.
+
+The lookup runs in memory in your app's process: no IP is sent anywhere. The file is opened on first use (about 120 MB of memory) and reopened within a minute after it is replaced, so a monthly refresh needs no restart. Without the variable, or with the file missing, location is simply `null`; it never throws. Geo values the caller passes always win, so Vercel apps behave as before. `lookupLocation(ip)` is exported for other uses (e.g. a signup country).
+
+Formats differ slightly from Vercel's: country is the same ISO code, region is the subdivision **name** in DB-IP Lite (Vercel gave a code), and city is plain text (Vercel's was URL-encoded).
 
 ---
 
@@ -589,7 +594,7 @@ procedure is in `docs/ARCHITECTURE.md` in the source repository.
 
 ## Limitations
 
-- **Vercel hosting required for geo data** - Location headers are provided by Vercel. Other hosts won't have geo data unless you add a third-party GeoIP service.
+- **Geo data needs Vercel headers or a local GeoIP file** - see [Non-Vercel Hosting](#non-vercel-hosting).
 - **No local geo data** - When running locally, geo headers are not available. Location will be `null` in development.
 
 ---
