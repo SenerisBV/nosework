@@ -78,7 +78,7 @@ them is not implemented. Tracked as a gap in `docs/ROADMAP.md` (Phase 3).
 - `getErrorGroups()` - Grouped errors by fingerprint
 - `getErrorInstances()` - Individual error occurrences
 - `updateErrorGroupStatus()` - Mark errors resolved/ignored
-- `deleteOldErrors()` - Clean up old error data
+- `deleteOldErrors()` - Clean up old error data and empty error groups (retention enforcement; omit `siteId` to sweep all sites)
 - `deleteOldPageViews()` - Clean up old page-view data (retention enforcement; omit `siteId` to sweep all sites)
 
 ### Client-Side Error Capture

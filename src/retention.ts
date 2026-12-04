@@ -19,8 +19,8 @@ export function buildRetentionWhere(olderThan: Date, siteId?: string) {
  * Delete page views older than the given cutoff.
  *
  * Enforces the stated retention period. Omit siteId to sweep every site, which
- * is what the scheduled retention job does — deleteOldErrors() requires a
- * siteId, but a retention cron has no list of sites to iterate.
+ * is what the scheduled retention job does — a retention cron has no list of
+ * sites to iterate. deleteOldErrors() takes the same shape.
  *
  * @returns the number of rows deleted
  */

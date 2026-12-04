@@ -406,9 +406,14 @@ This is expected in local development. Vercel geo headers are only available whe
 - Query analytics using the functions in the [README](../README.md)
 - View them in the dashboard — a separate, local-only Next.js app; see
   [DASHBOARD_REQUIREMENTS.md](DASHBOARD_REQUIREMENTS.md)
-- **Schedule `cleanupOldSalts()` and `deleteOldPageViews()`.** Nothing in this
-  package invokes them, and the privacy guarantees in
-  [PRIVACY.md](PRIVACY.md) depend on them running. See that document.
+- **Schedule `cleanupOldSalts()`, `deleteOldPageViews()` and
+  `deleteOldErrors()` — once per database, not once per app.** All three sweep
+  by date across every site in the database they point at, so if this app
+  shares a database with your other apps, one deployment schedules them on
+  behalf of all of them. Adding them here too is redundant, not additive. What
+  is *not* safe is assuming someone else did it: nothing in this package
+  invokes them, and the privacy guarantees in [PRIVACY.md](PRIVACY.md) depend
+  on them running. See that document.
 - Set up alerts for error spikes
 
 ---

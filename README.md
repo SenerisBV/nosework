@@ -482,8 +482,8 @@ Short version, for the GDPR/ePrivacy question this package usually gets asked:
 
 `docs/PRIVACY.md` in the source repository documents every stored field, the
 7-day salt lifetime the anonymity argument depends on, the retention jobs your
-deployment has to schedule itself, and a paragraph you can adapt for a privacy
-page.
+deployment has to schedule itself (once per database, not once per app), and a
+paragraph you can adapt for a privacy page.
 
 *This is a summary of how the software behaves, not legal advice. Consult a
 legal professional for your specific situation.*
@@ -564,6 +564,7 @@ interface PaginatedQueryOptions extends QueryOptions {
 | `cleanupOldSalts()` | Remove daily salts older than 7 days |
 | `listSites()` | List every site that has reported a page view, derived from page-view data (there is no sites table) |
 | `deleteOldPageViews(olderThan, siteId?)` | Delete page views older than a cutoff; omit `siteId` to sweep all sites |
+| `deleteOldErrors(olderThan, siteId?)` | Delete errors older than a cutoff, and any error group left empty; omit `siteId` to sweep all sites |
 
 ---
 

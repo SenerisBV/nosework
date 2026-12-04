@@ -261,40 +261,95 @@ export async function updateErrorGroupStatus(
 }
 
 /**
- * Delete errors older than a certain date
- * Useful for manual cleanup
+ * Build the WHERE predicate for error retention deletion.
+ *
+ * Mirrors buildRetentionWhere() in retention.ts: if siteId is provided, scopes
+ * to that site; if omitted, sweeps every site. Uses an explicit undefined
+ * check (not truthiness) so that an empty siteId "" scopes to that site rather
+ * than sweeping all.
+ */
+export function buildErrorRetentionWhere(olderThan: Date, siteId?: string) {
+  return siteId !== undefined
+    ? and(eq(analyticsErrors.siteId, siteId), lt(analyticsErrors.timestamp, olderThan))
+    : lt(analyticsErrors.timestamp, olderThan);
+}
+
+/**
+ * Key an error group, or a surviving error, on its (siteId, fingerprint) pair.
+ *
+ * The separator is NUL because it cannot occur in either value, so no pair can
+ * be forged into another's key: ("a:b", "c") and ("a", "b:c") stay distinct.
+ */
+function groupKey(siteId: string, fingerprint: string): string {
+  return `${siteId}\u0000${fingerprint}`;
+}
+
+/**
+ * Decide which error groups have no errors left underneath them.
+ *
+ * Matched on the (siteId, fingerprint) pair, never on the fingerprint alone: a
+ * fingerprint is a hash of the normalized message and stack, so two sites
+ * running the same code produce the same one. In an all-sites sweep, matching
+ * on fingerprint alone would let one site's surviving errors keep another
+ * site's emptied group alive.
+ */
+export function selectDeadGroupIds(
+  groups: { id: string; siteId: string; fingerprint: string }[],
+  survivors: { siteId: string; fingerprint: string }[]
+): string[] {
+  const alive = new Set(survivors.map((s) => groupKey(s.siteId, s.fingerprint)));
+
+  return groups
+    .filter((g) => !alive.has(groupKey(g.siteId, g.fingerprint)))
+    .map((g) => g.id);
+}
+
+/**
+ * Delete errors older than the given cutoff, and drop any error group left
+ * with no errors under it.
+ *
+ * Omit siteId to sweep every site, which is what the scheduled retention job
+ * does — a retention cron has no list of sites to iterate. Pass one to scope
+ * the deletion to a single site, for manual cleanup.
+ *
+ * @returns the number of error rows and error groups deleted
  */
 export async function deleteOldErrors(
-  siteId: string,
-  olderThan: Date
+  olderThan: Date,
+  siteId?: string
 ): Promise<{ deletedErrors: number; deletedGroups: number }> {
   const db = getClient();
+
+  // undefined leaves the clause off entirely, which is what sweeps all sites.
+  const errorScope = siteId !== undefined ? eq(analyticsErrors.siteId, siteId) : undefined;
+  const groupScope = siteId !== undefined ? eq(errorGroups.siteId, siteId) : undefined;
 
   // Delete old error instances
   const deletedErrors = await db
     .delete(analyticsErrors)
-    .where(and(eq(analyticsErrors.siteId, siteId), lt(analyticsErrors.timestamp, olderThan)))
+    .where(buildErrorRetentionWhere(olderThan, siteId))
     .returning({ id: analyticsErrors.id });
 
-  // Get fingerprints that still have errors
-  const remainingFingerprints = await db
-    .select({ fingerprint: analyticsErrors.fingerprint })
+  // The (siteId, fingerprint) pairs that still have errors after the delete
+  const survivors = await db
+    .select({
+      siteId: analyticsErrors.siteId,
+      fingerprint: analyticsErrors.fingerprint,
+    })
     .from(analyticsErrors)
-    .where(eq(analyticsErrors.siteId, siteId))
-    .groupBy(analyticsErrors.fingerprint);
+    .where(errorScope)
+    .groupBy(analyticsErrors.siteId, analyticsErrors.fingerprint);
 
-  const activeFingerprints = new Set(remainingFingerprints.map((r) => r.fingerprint));
-
-  // Get all groups for this site
   const allGroups = await db
-    .select({ id: errorGroups.id, fingerprint: errorGroups.fingerprint })
+    .select({
+      id: errorGroups.id,
+      siteId: errorGroups.siteId,
+      fingerprint: errorGroups.fingerprint,
+    })
     .from(errorGroups)
-    .where(eq(errorGroups.siteId, siteId));
+    .where(groupScope);
 
-  // Find groups to delete
-  const groupIdsToDelete = allGroups
-    .filter((g) => !activeFingerprints.has(g.fingerprint))
-    .map((g) => g.id);
+  const groupIdsToDelete = selectDeadGroupIds(allGroups, survivors);
 
   let deletedGroupCount = 0;
   if (groupIdsToDelete.length > 0) {

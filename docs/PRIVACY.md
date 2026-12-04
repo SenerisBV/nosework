@@ -4,17 +4,26 @@ This document describes exactly what `@seneris/nosework` collects, stores,
 and retains when used for page-view tracking (`trackPageView()`), and why no
 cookie consent banner is required for that tracking. Every claim below is
 checked against the source in this repository — `src/schema.ts`,
-`src/utils.ts`, `src/track.ts`, and `src/retention.ts` — as of this writing.
-It does not cover custom event tracking (`trackEvent()`) or error tracking
-(`trackError()`); see [Scope](#scope) below.
+`src/utils.ts`, `src/track.ts`, `src/retention.ts`, and `src/error.ts` — as of
+this writing. It does not cover custom event tracking (`trackEvent()`) or
+error tracking (`trackError()`); see [Scope](#scope) below.
 
 nosework is a library. It does not run as a hosted service and does not
 schedule anything itself — the functions described below (`trackPageView()`,
-`cleanupOldSalts()`, `deleteOldPageViews()`) are called by whichever
-application integrates the package. Where this document describes retention
-or cleanup as "enforced," that enforcement depends on the integrating
+`cleanupOldSalts()`, `deleteOldPageViews()`, `deleteOldErrors()`) are called by
+whichever application integrates the package. Where this document describes
+retention or cleanup as "enforced," that enforcement depends on the integrating
 deployment actually invoking those functions on a schedule. See
 [Retention](#retention) for why this matters.
+
+**These are per-database jobs, not per-app jobs.** All three sweep by date
+across every site in the database they are pointed at; none of them requires a
+site ID. If several apps share one database, exactly one deployment should
+schedule them and it covers all of them — a second app scheduling them too
+deletes nothing extra, it just issues the same DELETE again. The inverse is
+the case that bites: if no deployment schedules them for a given database,
+then no app writing to that database has retention, however many apps there
+are.
 
 ## What is stored, per page view
 
@@ -132,13 +141,22 @@ visitor's device to make this work.
 ## Retention
 
 The intended retention period is **24 months**, enforced by
-`deleteOldPageViews()`, which a deployment is expected to run on a daily
-schedule.
+`deleteOldPageViews()` and `deleteOldErrors()`, which a deployment is expected
+to run on a daily schedule. Both take the same shape — `(olderThan, siteId?)`
+— and omitting the site ID sweeps every site in the database, which is what a
+retention job does: it has no list of sites to iterate.
+
+`deleteOldErrors()` also drops any error group left with no errors under it.
+It matches groups to surviving errors on the (site ID, fingerprint) pair
+rather than the fingerprint alone, because a fingerprint is a hash of the
+normalized message and stack — two sites running the same code produce the
+same one, and matching on it alone would let one site's live errors preserve
+another site's emptied group.
 
 **As with `cleanupOldSalts()`, nothing inside this repository actually
-invokes `deleteOldPageViews()`.** It is a function this package exports,
-not a job that runs on its own. Until a deployment schedules it — daily,
-alongside `cleanupOldSalts()` — page views are not deleted at all, and "24
+invokes either function.** They are functions this package exports, not jobs
+that run on their own. Until a deployment schedules them — daily, alongside
+`cleanupOldSalts()` — page views and errors are not deleted at all, and "24
 months" describes a target the code is built to support, not something
 currently happening. This document's claim that retention is "24 months"
 is only true for a deployment that has actually wired up that schedule.
@@ -234,6 +252,14 @@ raw IP, no raw User-Agent, no client-side storage) apply to the page-view
 path described in this document, not to arbitrary data a site chooses to
 attach to a custom event or error report.
 
+One thing in this document does reach error data: the **retention** period.
+`deleteOldErrors()` enforces the same 24-month cutoff on `trackError()` data
+that `deleteOldPageViews()` enforces on page views, on the same schedule and
+with the same caveat that a deployment has to actually run it. That bounds how
+long error rows live; it says nothing about what they contain, which remains
+the integrating application's responsibility. Custom events (`trackEvent()`)
+have no retention sweep at all — they accumulate indefinitely.
+
 ## Limits
 
 This section exists because a document that overclaims is worse than none.
@@ -265,7 +291,8 @@ This section exists because a document that overclaims is worse than none.
   does and does not do, verified against its source. Whether that is
   sufficient for a specific site's obligations is a judgment a site
   operator has to make for their own situation — including whether they've
-  actually scheduled `cleanupOldSalts()` and `deleteOldPageViews()`, and
+  actually scheduled `cleanupOldSalts()`, `deleteOldPageViews()` and
+  `deleteOldErrors()` — once per database, not once per app — and
   what (if anything) they pass through `trackEvent()`, `trackError()`, or
   the optional `userId` field.
 

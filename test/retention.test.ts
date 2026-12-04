@@ -1,34 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { buildRetentionWhere } from "../src/retention.js";
-
-/**
- * Helper to recursively search for a specific table column in the SQL queryChunks.
- * Returns true if the column is found in the predicate structure.
- */
-function containsColumn(
-  queryChunks: any[] | undefined,
-  columnName: string
-): boolean {
-  if (!queryChunks || !Array.isArray(queryChunks)) {
-    return false;
-  }
-
-  for (const chunk of queryChunks) {
-    // Check if this chunk is the siteId column directly
-    if (chunk && chunk.name === columnName) {
-      return true;
-    }
-
-    // Recursively check nested SQL objects
-    if (chunk && chunk.queryChunks) {
-      if (containsColumn(chunk.queryChunks, columnName)) {
-        return true;
-      }
-    }
-  }
-
-  return false;
-}
+import { containsColumn } from "./helpers/query-chunks.js";
 
 describe("buildRetentionWhere", () => {
   const testDate = new Date("2024-01-01");

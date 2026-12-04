@@ -89,7 +89,7 @@ after 7 days — and none is needed.
 - ✅ `getErrorGroups()` - Grouped by fingerprint
 - ✅ `getErrorInstances()` - Individual occurrences
 - ✅ `updateErrorGroupStatus()` - Resolve/ignore errors
-- ✅ `deleteOldErrors()` - Cleanup old data
+- ✅ `deleteOldErrors()` - Cleanup old data (omit `siteId` to sweep all sites)
 
 **Site Management:**
 - ✅ `listSites()` - List tracked sites, derived from page-view data (no sites table)
@@ -103,7 +103,13 @@ after 7 days — and none is needed.
 ### Cleanup / retention
 - ✅ `cleanupOldSalts()` - Delete salts older than 7 days
 - ✅ `deleteOldPageViews()` - Retention cleanup (omit `siteId` to sweep all sites)
-- ✅ `deleteOldErrors()` - Clean up old error data
+- ✅ `deleteOldErrors()` - Retention cleanup for errors and emptied error
+  groups (omit `siteId` to sweep all sites)
+- ❌ Custom events (`trackEvent()`) have **no** retention sweep — no function
+  deletes them, so they accumulate indefinitely
+
+All three sweeps are scoped to the **database**, not the app. One deployment
+scheduling them covers every site writing to that database.
 
 ⚠️ **Nothing in this package schedules any of them.** They are exported
 functions; an operator has to arrange for them to run. `PRIVACY.md` is explicit
@@ -241,8 +247,10 @@ app connects to whatever PostgreSQL database it's configured to use via
 5. ✅ ~~Push source to GitHub~~
 6. ⏳ **Integrate into first app** — see `docs/INTEGRATION.md`. Nothing imports
    the package yet, so none of it has met real traffic.
-7. ⏳ **Schedule `cleanupOldSalts()` and `deleteOldPageViews()`** — the privacy
-   claims depend on it and nothing currently runs them
+7. ⏳ **Schedule `cleanupOldSalts()`, `deleteOldPageViews()` and
+   `deleteOldErrors()`** — the privacy claims depend on it. Scheduled once per
+   database, not once per app; `~/projects/stats.seneris.nl` owns the cron for
+   this operator's database (`vercel.json` there defines them).
 8. ⏳ **Make the dashboard local-only** — strip password auth and the Vercel
    cron scaffolding (work owned by `~/projects/stats.seneris.nl`)
 9. ⏳ **Event analytics queries** — unblocks the dashboard's Events section
